@@ -1,0 +1,15 @@
+# Python 缓存
+__pycache__/
+*.py[cod]
+
+# 小说文本与 TTS 产物（产物不是交付目标，能力才是）
+剑来.*
+*.audit.json
+*.tts
+
+# 备份与运行日志
+*.bak
+*.log
+
+# 本地工作记忆（非代码资产）
+.workbuddy/
