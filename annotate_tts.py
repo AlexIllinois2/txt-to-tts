@@ -22,6 +22,79 @@ MAX_WORD = 24
 LARGE_DICT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                           "large_pinyin_digits.tsv")
 
+# ---- 0. 轻声词表（外部规则库甄别吸收）----
+# 来源 MeloTTS melo/text/tone_sandhi.py::must_neural_tone_words（约 500 词），
+# 与普通话"必读轻声词"交叉甄别，只保留语义单一、小说朗读适用者，末字标 5。
+# 排除：①义项随轻声改变(东西/地方/多少/过去/大意/大方/下水/上头/对头/实在/买卖/
+# 精神)；②MeloTTS 误标末字本调才规范(道士/提防/鸳鸯/丈夫/计划/蜡烛/石榴/胡同/
+# 码头/上司/费用/困难/幸福/报复/资格)；③前几轮已单独处理(先生/明白/念叨/小子/
+# 心思/思量)。全书增量预览 63 词均由本调或三声变调残值收敛到轻声，无反向改动。
+_NEUTRAL = {
+    # 称谓/人物
+    "师父": "shi1 fu5", "师傅": "shi1 fu5", "少爷": "shao4 ye5",
+    "姑娘": "gu1 niang5", "媳妇": "xi2 fu5", "女婿": "nv3 xu5",
+    "外甥": "wai4 sheng5", "亲戚": "qin1 qi5", "老婆": "lao3 po5",
+    "老头": "lao3 tou5", "东家": "dong1 jia5", "和尚": "he2 shang5",
+    "朋友": "peng2 you5", "兄弟": "xiong1 di5", "孩子": "hai2 zi5",
+    # 身体部位
+    "胳膊": "ge1 bo5", "脑袋": "nao3 dai5", "指头": "zhi3 tou5",
+    "指甲": "zhi3 jia5", "嘴巴": "zui3 ba5", "眼睛": "yan3 jing5",
+    "耳朵": "er3 duo5", "脊梁": "ji3 liang5", "喉咙": "hou2 long5",
+    # 日常物品
+    "枕头": "zhen3 tou5", "桌子": "zhuo1 zi5", "椅子": "yi3 zi5",
+    "房子": "fang2 zi5", "院子": "yuan4 zi5", "盘子": "pan2 zi5",
+    "碟子": "die2 zi5", "筷子": "kuai4 zi5", "盒子": "he2 zi5",
+    "袋子": "dai4 zi5", "铃铛": "ling2 dang5", "灯笼": "deng1 long5",
+    "玻璃": "bo1 li5", "葫芦": "hu2 lu5", "豆腐": "dou4 fu5",
+    "馄饨": "hun2 tun5", "算盘": "suan4 pan5", "砚台": "yan4 tai5",
+    "扫帚": "sao4 zhou5", "簸箕": "bo4 ji5",
+    # 常用动词
+    "打算": "da3 suan5", "打听": "da3 ting5", "打量": "da3 liang5",
+    "打发": "da3 fa5", "打点": "da3 dian5", "收拾": "shou1 shi5",
+    "认识": "ren4 shi5", "告诉": "gao4 su5", "商量": "shang1 liang5",
+    "打扮": "da3 ban5", "耽误": "dan1 wu5", "折腾": "zhe1 teng5",
+    "巴结": "ba1 jie5", "琢磨": "zhuo2 mo5", "拨弄": "bo1 nong5",
+    "拾掇": "shi2 duo5",
+    # 形容/名词
+    "规矩": "gui1 ju5", "漂亮": "piao4 liang5", "清楚": "qing1 chu5",
+    "模糊": "mo2 hu5", "糊涂": "hu2 tu5", "舒服": "shu1 fu5",
+    "热闹": "re4 nao5", "喜欢": "xi3 huan5", "消息": "xiao1 xi5",
+    "时候": "shi2 hou5", "见识": "jian4 shi5", "委屈": "wei3 qu5",
+    "能耐": "neng2 nai5", "岁数": "sui4 shu5", "称呼": "cheng1 hu5",
+    "咳嗽": "ke2 sou5", "结实": "jie1 shi5", "扎实": "zha1 shi5",
+    "妥当": "tuo3 dang5", "稳当": "wen3 dang5", "利落": "li4 luo5",
+    "爽快": "shuang3 kuai5", "凉快": "liang2 kuai5", "勤快": "qin2 kuai5",
+    "出息": "chu1 xi5", "别扭": "bie4 niu5", "门道": "men2 dao5",
+    "闺女": "gui1 nv5", "应酬": "ying4 chou5", "盘算": "pan2 suan5",
+    "收成": "shou1 cheng5",
+    # ---- v27 补漏：MeloTTS 轻声词表 186 候选逐词甄别后新增（称谓/物品/动词/形容名词）----
+    # 甄别剔除：造化(天地造化/造化之功本调 hua4，义项敏感)、正经(一本正经/剑术正经本调 jing1)
+    "姐夫": "jie3 fu5", "大爷": "da4 ye5", "财主": "cai2 zhu5",
+    "娘家": "niang2 jia5", "婆家": "po2 jia5", "头发": "tou2 fa5",
+    "胭脂": "yan1 zhi5", "扁担": "bian3 dan5", "衣服": "yi1 fu5",
+    "口袋": "kou3 dai5", "行李": "xing2 li5", "月饼": "yue4 bing5",
+    "高粱": "gao1 liang5", "风筝": "feng1 zheng5", "膏药": "gao1 yao5",
+    "粮食": "liang2 shi5", "核桃": "he2 tao5", "扫把": "sao4 ba5",
+    "首饰": "shou3 shi5", "泥鳅": "ni2 qiu5", "蚂蚱": "ma4 zha5",
+    "刺猬": "ci4 wei5", "跳蚤": "tiao4 zao5", "答应": "da1 ying5",
+    "休息": "xiu1 xi5", "介绍": "jie4 shao5", "耽搁": "dan1 ge5",
+    "连累": "lian2 lei5", "得罪": "de2 zui5", "挖苦": "wa1 ku5",
+    "吆喝": "yao1 he5", "动弹": "dong4 tan5", "盘缠": "pan2 chan5",
+    "倒腾": "dao3 teng5", "糟蹋": "zao1 ta5", "惦记": "dian4 ji5",
+    "溜达": "liu1 da5", "裁缝": "cai2 feng5", "翻腾": "fan1 teng5",
+    "转悠": "zhuan4 you5", "冒失": "mao4 shi5", "挑剔": "tiao1 ti5",
+    "迷糊": "mi2 hu5", "含糊": "han2 hu5", "邋遢": "la1 ta5",
+    "窝囊": "wo1 nang5", "玄乎": "xuan2 hu5", "累赘": "lei2 zhui5",
+    "牢骚": "lao2 sao5", "小气": "xiao3 qi5", "耷拉": "da1 la5",
+    "痛快": "tong4 kuai5", "新鲜": "xin1 xian5", "寒碜": "han2 chen5",
+    "拖沓": "tuo1 ta5", "滑溜": "hua2 liu5", "白净": "bai2 jing5",
+    "红火": "hong2 huo5", "养活": "yang3 huo5", "生意": "sheng1 yi5",
+    "故事": "gu4 shi5", "动静": "dong4 jing5", "队伍": "dui4 wu5",
+    "祖宗": "zu3 zong5", "部分": "bu4 fen5", "字号": "zi4 hao5",
+    "行当": "hang2 dang5", "差事": "chai1 shi5", "难为": "nan2 wei5",
+    "世故": "shi4 gu5", "丧气": "sang4 qi5",
+}
+
 # ---- 1. 单字覆盖（经查证确认 pypinyin 默认读音错误）----
 load_single_dict({ord("嗯"): "en2"})    # pypinyin 给 n2，非法音节
 load_single_dict({ord("挣"): "zheng4"})  # 小说语境=挣钱/挣命 zhèng（挣扎由词组覆盖回 zheng1）
@@ -90,6 +163,15 @@ if os.path.exists(LARGE_DICT):
     big["好奇"] = [["hao4"], ["qi2"]]
     big["生发"] = [["sheng1"], ["fa1"]]
     big["万一"] = [["wan4"], ["yi1"]]
+    # 轻声词表（MeloTTS must_neural_tone_words 甄别后吸收）：
+    # 取普通话"必读轻声、语义单一、小说朗读适用"的高置信词，末字标 5。
+    # 甄别时排除了三类：义项随轻声改变者(东西/地方/多少/过去/大意/大方/下水/
+    # 上头/对头/实在/买卖/精神)、MeloTTS 自身误标末字本调者(道士/提防/鸳鸯/
+    # 丈夫/计划/蜡烛/石榴/胡同/码头/上司/费用/困难/幸福/报复)、已单独处理者
+    # (先生/明白/念叨/小子/心思/思量)。全书增量预览：63 词均由本调或三声变调
+    # 残值(dir2)收敛到规范轻声，无反向改动。
+    for _w, _py in _NEUTRAL.items():
+        big[_w] = [[s] for s in _py.split()]
     load_phrases_dict(big)
     big = None  # 释放内存
 
@@ -204,6 +286,8 @@ PHRASES = {
     "铺以": [["pu1"], ["yi3"]],       # 铺设义 pū
     "没过多久": [["mei2"], ["guo4"], ["duo1"], ["jiu3"]],
     "没过几天": [["mei2"], ["guo4"], ["ji3"], ["tian1"]],
+    # v26 轻声词表：与 big 层同源，long run 切坏时兜底（NOVEL_KEYS 会重查整词）。
+    **{_w: [[s] for s in _py.split()] for _w, _py in _NEUTRAL.items()},
 }
 load_phrases_dict(PHRASES)
 # 多字块"处"名词义兜底：长 run 贪心匹配时这些块可能被取到 chu3，
