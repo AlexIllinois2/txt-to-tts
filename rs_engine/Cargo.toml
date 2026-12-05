@@ -1,0 +1,21 @@
+[package]
+name = "txt-annotate-rs"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+# Android JNI 桥（bd-tts 内嵌）。桌面端 bin 不经过这里，纯编译不链接 JVM。
+jni = "0.21"
+
+[[bin]]
+name = "annotest"
+path = "src/bin/annotest.rs"
+
+[profile.release]
+opt-level = 3
+lto = true

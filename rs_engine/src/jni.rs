@@ -1,0 +1,122 @@
+//! Android JNI 桥：bd-tts 的 RustBridge.kt（com.bd.tts.frontend.RustBridge）通过
+//! System.loadLibrary("txttts") 加载本 cdylib，调用以下导出函数。
+//!
+//! 生命周期约定：
+//!   1. Kotlin 先把 assets 里的数据文件释放到应用私有目录，再调 nativeInit(dataDir)
+//!      装载词典（约 1 秒；失败返回 false，此后 annotate 一律返回 null 走原文兜底）；
+//!   2. 每次 annotate 用 catch_unwind 包住：单句 panic 决不允许冲出 JNI 边界
+//!      （unwind 跨 JNI 是 UB），返回 null 让 Kotlin 按原文朗读。
+//!
+//! 注意：RustBridge 是 Kotlin `object`，external 方法是**实例方法**（挂在单例上），
+//! 因此这里的第二个参数是 jobject（实例引用），不是 jclass。
+
+use jni::objects::{JObject, JString};
+use jni::JNIEnv;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+static INIT_OK: AtomicBool = AtomicBool::new(false);
+
+/// boolean：装载成功 true / 失败 false。
+#[no_mangle]
+pub extern "system" fn Java_com_bd_tts_frontend_RustBridge_nativeInit(
+    mut env: JNIEnv,
+    _thiz: JObject,
+    data_dir: JString,
+) -> bool {
+    let result = catch_unwind(AssertUnwindSafe(|| -> Result<(), String> {
+        let dir: String = env
+            .get_string(&data_dir)
+            .map_err(|e| e.to_string())?
+            .to_string_lossy()
+            .into_owned();
+        let engine = crate::init(std::path::Path::new(&dir));
+        // 冒烟自检：一条固定句子走通全管线才算就绪
+        let probe = engine.annotate_line("水井深处还有一口井");
+        if probe.is_empty() {
+            return Err("smoke probe returned empty".to_string());
+        }
+        Ok(())
+    }));
+    match result {
+        Ok(Ok(())) => {
+            INIT_OK.store(true, Ordering::Release);
+            true
+        }
+        _ => {
+            INIT_OK.store(false, Ordering::Release);
+            false
+        }
+    }
+}
+
+/// 返回注音文本；未就绪 / panic / 任何错误返回 null（Kotlin 按原文兜底）。
+#[no_mangle]
+pub extern "system" fn Java_com_bd_tts_frontend_RustBridge_nativeAnnotateLine(
+    mut env: JNIEnv,
+    _thiz: JObject,
+    text: JString,
+) -> *mut jni::sys::_jobject {
+    if !INIT_OK.load(Ordering::Acquire) {
+        return std::ptr::null_mut();
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| -> Option<String> {
+        let input: String = env
+            .get_string(&text)
+            .ok()?
+            .to_string_lossy()
+            .into_owned();
+        let engine = crate::engine_ready()?;
+        Some(engine.annotate_line(&input))
+    }));
+    match result {
+        Ok(Some(out)) => match env.new_string(&out) {
+            Ok(s) => s.into_raw(),
+            Err(_) => std::ptr::null_mut(),
+        },
+        _ => std::ptr::null_mut(),
+    }
+}
+
+/// jieba 分词（String[]；frontend_rules.py 的 WORD_INSIDE 条件用）。
+/// 与 jieba 0.42 get_DAG + HMM 输出逐字节对齐（已在 3846 行语料上验证）。
+/// 未就绪 / panic 返回 null。
+#[no_mangle]
+pub extern "system" fn Java_com_bd_tts_frontend_RustBridge_nativeSegment(
+    mut env: JNIEnv,
+    _thiz: JObject,
+    text: JString,
+) -> *mut jni::sys::_jobject {
+    if !INIT_OK.load(Ordering::Acquire) {
+        return std::ptr::null_mut();
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| -> Option<Vec<String>> {
+        let input: String = env
+            .get_string(&text)
+            .ok()?
+            .to_string_lossy()
+            .into_owned();
+        let engine = crate::engine_ready()?;
+        let chars: Vec<char> = input.chars().collect();
+        Some(crate::jieba::cut(&engine.data, &chars))
+    }));
+    let words = match result {
+        Ok(Some(w)) => w,
+        _ => return std::ptr::null_mut(),
+    };
+    let ok = catch_unwind(AssertUnwindSafe(|| -> Option<jni::objects::JObjectArray> {
+        let class = env.find_class("java/lang/String").ok()?;
+        let arr = env
+            .new_object_array(words.len() as i32, &class, JObject::null())
+            .ok()?;
+        for (i, w) in words.iter().enumerate() {
+            let jw = env.new_string(w).ok()?;
+            env.set_object_array_element(&arr, i as i32, jw).ok()?;
+        }
+        Some(arr)
+    }));
+    match ok {
+        Ok(Some(arr)) => arr.into_raw(),
+        _ => std::ptr::null_mut(),
+    }
+}

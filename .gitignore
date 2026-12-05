@@ -2,6 +2,9 @@
 __pycache__/
 *.py[cod]
 
+# Rust 构建产物
+rs_engine/target/
+
 /.tmp/
 *.audit.json
 *.tts
