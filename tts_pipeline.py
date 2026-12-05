@@ -135,24 +135,24 @@ class AnnotatorSession(object):
     """
 
     def __init__(self, total=0):
-        self.total = int(total or 0)
-        self.done = 0
+        self._total = int(total or 0)
+        self._done = 0
 
     def set_total(self, total):
-        self.total = int(total or 0)
-        return self.total
+        self._total = int(total or 0)
+        return self._total
 
     def done(self):
-        return self.done
+        return self._done
 
     def total_count(self):
-        return self.total
+        return self._total
 
     def progress(self):
-        return {"done": self.done, "total": self.total}
+        return {"done": self._done, "total": self._total}
 
     def reset(self):
-        self.done = 0
+        self._done = 0
 
     def push_lines(self, lines_text):
         if lines_text is None:
@@ -169,7 +169,7 @@ class AnnotatorSession(object):
                 import frontend_adapter
                 annotated = frontend_adapter.annotate(line)
                 out.append(annotated if annotated is not None else line)
-            self.done += 1
+            self._done += 1
         return "\n".join(out)
 
 

@@ -42,6 +42,8 @@ def test_annotator():
     assert len(lines) == 4
     assert "[[" in lines[0] and "[[" in lines[3]
     assert lines[1] == "" and lines[2] == "# 注释行"
+    assert session.done() == 4
+    assert session.total_count() == 4
     assert session.progress() == {"done": 4, "total": 4}
 
 
