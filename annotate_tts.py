@@ -501,6 +501,16 @@ PHRASES = {
     "唾手可得": [["tuo4"], ["shou2"], ["ke3"], ["de2"]],
     "发现": [["fa1"], ["xian4"]],         # fāxiàn（大词表 fa4；进 PHRASES 使 NOVEL_KEYS 重查生效）
     "应该": [["ying1"], ["gai1"]],        # yīnggāi（大词表 ying4；同上走 NOVEL_KEYS 重查）
+    "事情": [["shi4"], ["qing5"]],        # shìqing 轻声；长 run 中 pypinyin 短语切分回退 qing2，须 NOVEL_KEYS 重查
+    # 下列词长 run 中会被 pypinyin 内部切分拆成单字回退默认音（妈妈 ma1 ma1/似的 si4/酒吧 ba5/茶几 ji3），
+    # 进 PHRASES→NOVEL_KEYS 强制整词重查（读音与 pypinyin 内置短语/大词表一致，仅兜长 run）
+    "妈妈": [["ma1"], ["ma5"]],
+    "似的": [["shi4"], ["de5"]],
+    "酒吧": [["jiu3"], ["ba1"]],
+    "茶几": [["cha2"], ["ji1"]],
+    "一种": [["yi4"], ["zhong3"]],        # "唯一一种"prev=一 挡住"一"变调，整词锁定 yi4
+    "咽下去": [["yan4"], ["xia4"], ["qu4"]],
+    "咽下": [["yan4"], ["xia4"]],
     # err_recorder2 第二批：大词表错值/轻声补正
     "便宜": [["pian2"], ["yi5"]],         # piányi（大词表 bian4 yi2 乱值）
     "下巴": [["xia4"], ["ba5"]],          # xiàba 轻声
