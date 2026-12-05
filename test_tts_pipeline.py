@@ -94,6 +94,24 @@ def test_mu3_fumu():
         assert len(m.group(1)) == len(m.group(2).split()), (m.group(1), m.group(2))
 
 
+def test_no_chain_final_and_batch_fixes():
+    import annotate_tts as A
+    # 词尾三声字跨词连读锁定（NO_CHAIN_FINAL 推广）：脸/许/长
+    assert A.annotate_line("满脸懵懂") == "[[满脸|man2 lian3]][[懵懂|meng2 dong3]]"
+    assert A.annotate_line("不许反悔") == "[[不许|bu4 xu3]][[反悔|fan2 hui3]]"
+    assert "[[增长|zeng1 zhang3]]" in A.annotate_line("棋力增长很快。")
+    assert "[[成长|cheng2 zhang3]]" in A.annotate_line("成长路上")
+    # 着 zhuo2 保留：执着/沉着；执着地的"地"是状语 de5
+    assert A.annotate_line("执着于") == "[[执着|zhi2 zhuo2]][[于|yu2]]"
+    assert A.annotate_line("他很执着。") == "[[他|ta1]][[很|hen3]][[执着|zhi2 zhuo2]]。"
+    assert A.annotate_line("执着地追求") == "[[执着|zhi2 zhuo2]][[地|de5]][[追求|zhui1 qiu2]]"
+    assert A.annotate_line("他很沉着。") == "[[他|ta1]][[很|hen3]][[沉着|chen2 zhuo2]]。"
+    assert A.annotate_line("沉着脸") == "[[沉着脸|chen2 zhe5 lian3]]"
+    # 落子（棋类）luo4 zi3；竹筒倒豆子 倒=pour dao4
+    assert A.annotate_line("落子无悔") == "[[落子|luo4 zi3]][[无悔|wu2 hui3]]"
+    assert A.annotate_line("竹筒倒豆子") == "[[竹筒倒豆子|zhu2 tong3 dao4 dou4 zi5]]"
+
+
 if __name__ == "__main__":
     test_charset()
     test_line_counter()
@@ -101,4 +119,5 @@ if __name__ == "__main__":
     test_prompt()
     test_erhua()
     test_mu3_fumu()
+    test_no_chain_final_and_batch_fixes()
     print("tts_pipeline tests OK")

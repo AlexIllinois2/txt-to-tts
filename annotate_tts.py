@@ -131,7 +131,8 @@ ERR_FIX = {
     "将门": "jiang1 men2",
     "开得足": "kai1 de5 zu2",
     "胳膊肘": "ge1 bo5 zhou2",
-    "落子": "la4 zi5",
+    "落子": "luo4 zi3",             # 棋类落子 luòzǐ，实义 zi3；大词表误标 lao4 zi5
+    "竹筒倒豆子": "zhu2 tong3 dao4 dou4 zi5",  # 倒=pour dào；大词表误标 dao3
     "诱哄": "you4 hong3",
     "几米": "ji3 mi3",
     "几米远": "ji3 mi3 yuan3",
@@ -837,7 +838,7 @@ def fix_context(chars, py):
                 if (prev in DI4_NATURE_PREV
                         and prev2 + prev not in DI4_ADV_EXCLUDE):
                     continue
-                if prev in DI4_NOUN_END_PREV:
+                if prev in DI4_NOUN_END_PREV and prev2 + prev != "执着":
                     continue
                 out[i] = "de5"
                 continue
@@ -847,7 +848,7 @@ def fix_context(chars, py):
             # 但"开门见山地/光明正大地/汗水地/恼火地"是副词短语，前两字命中排除集时仍变 de5
             prev2 = chars[i-2] if i >= 2 else ""
             if ((prev in DI4_NATURE_PREV and prev2 + prev not in DI4_ADV_EXCLUDE)
-                    or prev in DI4_NOUN_END_PREV):
+                    or (prev in DI4_NOUN_END_PREV and prev2 + prev != "执着")):
                 continue
             if prev in DE5_AFTER:
                 out[i] = "de5"
@@ -878,8 +879,8 @@ def fix_context(chars, py):
             # 校正统计：着绝大多数是动态助词 zhe5；仅以下两类保留本调。
             # 该规则下沉到字符级，覆盖 jieba 把"牵着手/着眼/沉着脸"切成整词块的情况。
             prev2 = chars[i-2] if i >= 2 else ""
-            if nxt in ZHUO2_KEEP or prev == "附":
-                out[i] = "zhuo2"          # 着落/着装/着陆/着色/着重/着实/附着
+            if nxt in ZHUO2_KEEP or prev in ("附", "执", "沉"):
+                out[i] = "zhuo2"          # 着落/着装/着陆/着色/着重/着实/附着/执着/沉着
             elif nxt in ("凉", "火", "急", "迷", "地") \
                     or prev in ("睡", "点", "找", "猜") \
                     or (prev in ("不", "没") and prev2 in ("睡", "点", "找")):
@@ -962,6 +963,16 @@ def fix_context(chars, py):
                 out[i] = "bu2"
     return out
 
+# 词尾三声字跨词连读锁定：双音节词尾字不与后一词首字连读变调（手指/父母先例）。
+# 值 None = 不限前字；字符串 = 前字白名单。
+NO_CHAIN_FINAL = {
+    "指": "手",        # 用手指点了点（父母/手指逐案锁定推广至此表）
+    "母": "父",        # 父母子女
+    "脸": None,        # 满脸懵懂/一脸茫然
+    "许": None,        # 不许反悔/谁许你
+    "长": "增生成",    # 增长很快/成长路上（zhang3 词尾；chang2 不触发连读无需锁）
+}
+
 def tone3_sandhi(py, chars=None):
     """全书通用三声连读变调：连续两个三声字，前字变阳平(3→2)，从左到右链式。
     严格按数字调朗读时须写实际变调（如 找你 zhao3 ni3→zhao2 ni3、很好 hen3 hao3→hen2 hao3）。
@@ -984,24 +995,18 @@ def tone3_sandhi(py, chars=None):
             # 这种/种子"的"种"锁定 zhong3（zhong2 非其规范音，会被当错音）。
             if not (i + 1 < len(chars) and chars[i + 1] == "种"):
                 continue
-        if a == "zhi3" and chars is not None and i < len(chars) and chars[i] == "指" \
-                and i > 0 and chars[i-1] == "手":
-            # "手指"是完整双音节词(shou3 zhi3)，尾字"指"不该与后一词的字跨词连读
-            # 变调成 zhi2（用手指点了点/手指抵住/手指捻住/手指抹过/手指指向）。
-            # 与"种"同理：zhi2 在此不是规范标注音，锁定 zhi3。
-            # 注意"双指/拇指/五指/屈指"的 zhi2 是正确连读变调，前字非"手"不受影响。
-            continue
         if a == "ni3" and chars is not None and i < len(chars) and chars[i] == "你" \
                 and i + 2 < len(chars) and chars[i+1] == "死" and chars[i+2] == "鬼":
             # "你死鬼爹娘"是骂人话，"你"读本调 nǐ，不与后面的"死"跨词连读变 ni2。
             # 全书其余"你"+三声字(你可/你也/你有...)的 ni2 是正确三声变调，保持不动。
             continue
-        if a == "mu3" and chars is not None and i < len(chars) and chars[i] == "母" \
-                and i > 0 and chars[i-1] == "父":
-            # "父母"是完整双音节词，"母"居词尾不该与后一词首字跨词连读变 mu2
-            # （父母子女/父母俩）。与"手指"同理：fu4 mu3 + 下一词首字三声时，
-            # 词尾"母"保持本调 mu3。"母子/母女"的 mu2 是词内变调，不受影响。
-            continue
+        if a.endswith("3") and chars is not None and i < len(chars) and chars[i] in NO_CHAIN_FINAL:
+            # 双音节词尾字不与后一词首字跨词连读（与"手指/父母"同类）：
+            # 满脸懵懂 lian2、不许反悔 xu2、增长很快 zhang2 等均为误伤。
+            # 值为 None 表示不限前字；为字符串则前字必须在其中。
+            pset = NO_CHAIN_FINAL[chars[i]]
+            if pset is None or (i > 0 and chars[i-1] in pset):
+                continue
         if a.endswith("3") and b.endswith("3"):
             out[i] = a[:-1] + "2"
     return out
