@@ -343,7 +343,7 @@ if os.path.exists(LARGE_DICT):
     # 全量自检(g2pM)发现：大词表"那些"有 na4/nei4 两条，后条 nei4 覆盖正确读音；
     # "什么"长 run 贪心时被切坏成 shi2 mo3。二者显式锁定正确音。
     big["那些"] = [["na4"], ["xie1"]]
-    big["什么"] = [["shen2"], ["me5"]]
+    big["什么"] = [["shen3"], ["me5"]]   # 本书规范：什标 shen3（与"还有什么→hai2 you2"三声连读自洽）
     # 大词表"刚刚 gang1 gang5"错标轻声；"刚刚"是叠词副词，两字均读 gāng
     big["刚刚"] = [["gang1"], ["gang1"]]
     # "念叨"大词表标 nian4 dao1；规范读轻声 dao5。唠叨/絮叨同。"倒春寒"大词表标 dao3，
@@ -452,7 +452,16 @@ PHRASES = {
     "卷轴": [["juan4"], ["zhou2"]],
     "朝阳": [["zhao1"], ["yang2"]],  # 书中全为"朝阳初升"(早晨太阳)，锁定整词避免"当朝"贪心
     # 全量自检(g2pM)发现的大面积错音（非用户逐个报的）
-    "什么": [["shen2"], ["me5"]],   # 疑问代词 shén me；长 run 曾被切坏成 shi2 mo3（1885处）
+    "什么": [["shen3"], ["me5"]],   # 本书规范 shen3 me5；长 run 曾被切坏成 shi2 mo3（1885处）
+    # X什么 系列：大词表错值（为什么/干什么等 shen2，做什么/说什么/可什么 shi2 mo3）统一锁定
+    "为什么": [["wei4"], ["shen3"], ["me5"]],
+    "凭什么": [["ping2"], ["shen3"], ["me5"]],
+    "干什么": [["gan4"], ["shen3"], ["me5"]],
+    "没什么": [["mei2"], ["shen3"], ["me5"]],
+    "没有什么": [["mei2"], ["you3"], ["shen3"], ["me5"]],
+    "做什么": [["zuo4"], ["shen3"], ["me5"]],
+    "说什么": [["shuo1"], ["shen3"], ["me5"]],
+    "可什么": [["ke3"], ["shen3"], ["me5"]],
     "那些": [["na4"], ["xie1"]],    # nà xiē；大词表 nei4 错误覆盖（5467处）
     "晃了晃": [["huang4"], ["le5"], ["huang4"]],  # 摇晃 huàng，非 huǎng（690处"晃了晃"）
     # 本轮用户报读错：念叨轻声 dao5 / 倒春寒 dao4 / 马马虎虎 ma3 ma3（变调后 ma2 ma3）
@@ -759,9 +768,9 @@ def fix_context(chars, py):
     out = list(py)
     # 预修正：脏/肚（须先于"一/不"变调，让变调读到修正后的音）
     for i, ch in enumerate(chars):
-        if ch == "什" and out[i] == "shi2" and i+1 < n and chars[i+1] == "么":
-            # "什么样的"长 run 贪心漏网：整词"什么"未命中时退回单字 shi2
-            out[i] = "shen2"
+        if ch == "什" and out[i] in ("shi2", "shen2") and i+1 < n and chars[i+1] == "么":
+            # "什么样的"长 run 贪心漏网：整词"什么"未命中时退回单字 shi2/shen2
+            out[i] = "shen3"
         elif ch == "么" and out[i] == "mo3" and i > 0 and chars[i-1] == "什":
             out[i] = "me5"
         elif ch == "刚" and out[i] == "gang5" and i > 0 and chars[i-1] == "刚":
