@@ -514,6 +514,48 @@ CHU_NOUN_BLOCKS = {
 # 需要强制按整词重查的专名/多音词（防止 run 级贪心匹配的词组跨界覆盖）
 NOVEL_KEYS = {w for w in PHRASES if len(w) >= 2 and w not in ("栝",)}
 
+# ---- 3b. 常见儿化词（合并式）----
+# 消费端 [[词|拼音]] 逐字对应，儿化写成「前字韵母+r + 儿字 none5 占位」：
+#   [[这儿|zher4 none5]]、[[老头儿|lao3 tour2 none5]]（与校对 prompt 一致）。
+# 只收常见、无争议的儿化词；"儿"作实义（女儿/儿子/侄儿/婴儿/人名 X儿）不在此列，
+# 一律走大词表默认 er2（本调）——大词表 1157 条词尾 er2 多是 pypinyin 默认值，
+# 无法按规则区分儿化与实义，批量改 er5 会大面积读错，故冷僻儿化留待遇到再补。
+# 读音以用户范例为准：老头儿 tour2（词表 tou5 轻声不用于儿化）。
+ERHUA_WORDS = {
+    "这儿": ("zher4", "none5"),
+    "那儿": ("nar4", "none5"),
+    "哪儿": ("nar3", "none5"),
+    "一会儿": ("yi2", "huir4", "none5"),
+    "一块儿": ("yi2", "kuair4", "none5"),
+    "一点儿": ("yi4", "dianr3", "none5"),
+    "一下儿": ("yi2", "xiar4", "none5"),
+    "老头儿": ("lao3", "tour2", "none5"),
+    "小孩儿": ("xiao3", "hair2", "none5"),
+    "女孩儿": ("nv3", "hair2", "none5"),
+    "男孩儿": ("nan2", "hair2", "none5"),
+    "花儿": ("huar1", "none5"),
+    "鸟儿": ("niaor3", "none5"),
+    "猫儿": ("maor1", "none5"),
+    "狗儿": ("gour3", "none5"),
+    "猴儿": ("hour2", "none5"),
+    "事儿": ("shir4", "none5"),
+    "玩意儿": ("wan2", "yir4", "none5"),
+    "冰棍儿": ("bing1", "gunr4", "none5"),
+    "面条儿": ("mian4", "tiaor2", "none5"),
+    "门儿": ("menr2", "none5"),
+    "味儿": ("weir4", "none5"),
+    "劲儿": ("jinr4", "none5"),
+    "会儿": ("huir4", "none5"),
+    "个儿": ("ger4", "none5"),
+    "份儿": ("fenr4", "none5"),
+    "刺儿": ("cir4", "none5"),
+    "玩儿": ("wanr2", "none5"),
+    "馅儿": ("xianr4", "none5"),
+    "瓶儿": ("pingr2", "none5"),
+}
+# 按长度降序，保证长词优先匹配（"一会儿"先于"会儿"）
+_ERHUA_SORTED = sorted(ERHUA_WORDS.items(), key=lambda kv: -len(kv[0]))
+
 # ---- 4. 语境规则 ----
 DE5_AFTER = set("慢淡悄静徐猛忽倏骤突轻缓")        # 叠词/副词后"地"→de5
 DE_NOUN_SUFFIX = set("方仙界面下上之世间盘位大宝义峰带神足步里底道内点人图支利山灵")
@@ -996,18 +1038,55 @@ def annotate_run(run):
     # 全书通用三声连读变调（基于最终读音，跨块边界自然处理：块间无标点的相邻字也变）
     py = tone3_sandhi(py, chars)
 
+    # 常见儿化词合并式覆写：按字符位置写回，音节数==字数（末字 none5 占位），
+    # 故不改变块对齐；jieba 把词切开（如"一 会儿"）也能命中。
+    # 放在变调之后：zher4/none5 不参与三声变调，避免被误改。
+    n = len(chars)
+    i = 0
+    while i < n:
+        hit = None
+        for w, syl in _ERHUA_SORTED:
+            L = len(w)
+            if i + L <= n and chars[i] == w[0] and "".join(chars[i:i + L]) == w:
+                hit = (w, syl, L)
+                break
+        if hit is not None:
+            _w, syl, L = hit
+            py[i:i + L] = syl
+            i += L
+        else:
+            i += 1
+
+    # 组装：儿化词按整词边界输出，忽略 jieba 块（"一下儿"常被切成"一下"+"儿"，
+    # 若按 jieba 块组装会变成 [[一下|yi2 xiar4]][[儿|none5]]，儿化音节落错字）。
     out = []
-    for start, k, word in words:
-        part = py[start:start + k]
-        if len(part) != k:
-            out.append(word)
+    p = 0
+    while p < n:
+        hit = None
+        for w, syl in _ERHUA_SORTED:
+            L = len(w)
+            if p + L <= n and "".join(chars[p:p + L]) == w:
+                hit = (w, syl, L)
+                break
+        if hit is not None:
+            w, syl, L = hit
+            out.append("[[" + w + "|" + " ".join(syl) + "]]")
+            p += L
             continue
-        for i in range(0, k, MAX_WORD):
-            w, p = word[i:i+MAX_WORD], part[i:i+MAX_WORD]
-            if all(SYL.match(s) for s in p):
-                out.append("[[" + w + "|" + " ".join(p) + "]]")
-            else:
-                out.append(w)
+        # 非儿化：沿用原 jieba 块（找到覆盖 p 的块）
+        for start, k, word in words:
+            if start == p:
+                part = py[start:start + k]
+                if len(part) == k and all(SYL.match(s) for s in part):
+                    out.append("[[" + word + "|" + " ".join(part) + "]]")
+                else:
+                    out.append(word)
+                p += k
+                break
+        else:
+            # jieba 块边界未对齐（理论上不会），逐字兜底
+            out.append(chars[p])
+            p += 1
     return "".join(out)
 
 def annotate_line(line):
