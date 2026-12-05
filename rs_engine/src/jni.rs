@@ -168,3 +168,56 @@ pub extern "system" fn Java_com_bd_tts_frontend_RustBridge_nativeSegment(
         _ => std::ptr::null_mut(),
     }
 }
+
+// ---- 注音格式转换（纯字符串函数，不依赖引擎数据/初始化）----
+// 前端主用显示格式 字词(pin1 yin2)，引擎格式恒为 [[字词|pin1 yin2]]；
+// 转换语义与校验见 rules_layer（音节 [a-züv]+[1-5]、音节数=字数、词纯汉字）。
+
+/// [[字词|pin1]] → 字词(pin1)（.tts 写盘前用）；非法 TAG 原样保留。
+#[no_mangle]
+pub extern "system" fn Java_com_bd_tts_frontend_RustBridge_nativeToDisplay(
+    mut env: JNIEnv,
+    _thiz: JObject,
+    text: JString,
+) -> *mut jni::sys::_jobject {
+    let result = catch_unwind(AssertUnwindSafe(|| -> Option<String> {
+        let input: String = env
+            .get_string(&text)
+            .ok()?
+            .to_string_lossy()
+            .into_owned();
+        Some(crate::rules_layer::tags_to_display(&input))
+    }));
+    match result {
+        Ok(Some(out)) => match env.new_string(&out) {
+            Ok(s) => s.into_raw(),
+            Err(_) => std::ptr::null_mut(),
+        },
+        _ => std::ptr::null_mut(),
+    }
+}
+
+/// 字词(pin1) → [[字词|pin1]]；非法括号内容视作普通文本原样保留。
+/// annotate_full 入口已内置调用；此导出供显示层（去注音/切句保护）复用同一套校验。
+#[no_mangle]
+pub extern "system" fn Java_com_bd_tts_frontend_RustBridge_nativeFromDisplay(
+    mut env: JNIEnv,
+    _thiz: JObject,
+    text: JString,
+) -> *mut jni::sys::_jobject {
+    let result = catch_unwind(AssertUnwindSafe(|| -> Option<String> {
+        let input: String = env
+            .get_string(&text)
+            .ok()?
+            .to_string_lossy()
+            .into_owned();
+        Some(crate::rules_layer::display_to_tags(&input))
+    }));
+    match result {
+        Ok(Some(out)) => match env.new_string(&out) {
+            Ok(s) => s.into_raw(),
+            Err(_) => std::ptr::null_mut(),
+        },
+        _ => std::ptr::null_mut(),
+    }
+}

@@ -683,6 +683,122 @@ pub fn han_outside_tags(text: &str) -> bool {
     text[pos..].chars().any(is_han)
 }
 
+// ---------------------------------------------------------------------------
+// 注音格式转换（2026-12：前端主用「显示格式」字词(pin1 yin2)，引擎格式恒为
+// [[字词|pin1 yin2]]。转换只在边界发生：annotate_full 入口吃显示格式，
+// .tts 写盘前由 Kotlin 经 tags_to_display 转出。两侧校验同一套语义。
+// ---------------------------------------------------------------------------
+
+/// 音节：小写字母/v/ü + 声调数字 1-5（none5 儿化占位、nv3 这类 v 写法都合法，
+/// 与规则层 SYL 同语义）。
+fn is_syl_tok(s: &str) -> bool {
+    let ch: Vec<char> = s.chars().collect();
+    ch.len() >= 2
+        && ch[ch.len() - 1].is_ascii_digit()
+        && ('1'..='5').contains(&ch[ch.len() - 1])
+        && ch[..ch.len() - 1]
+            .iter()
+            .all(|c| c.is_ascii_lowercase() || *c == 'v' || *c == 'ü')
+}
+
+/// 词部分是否为 1~24 个纯汉字（与引擎 RE_HANS 同字域）。
+fn is_han_word(w: &str) -> bool {
+    let n = w.chars().count();
+    (1..=24).contains(&n) && w.chars().all(is_han)
+}
+
+fn tag_re() -> &'static Regex {
+    static RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    RE.get_or_init(|| Regex::new(TAG_OK).unwrap())
+}
+
+/// 显示格式 → 引擎格式：`福分(fu2 fen4)` → `[[福分|fu2 fen4]]`。
+/// 只转换完全合法的注音（词为 `(` 前紧邻的连续汉字、个数=音节数 1~24、音节全合法）；
+/// 已在 [[...]] 内部的内容不动；不合法的括号内容视作普通文本原样保留。
+///
+/// 词的圈定不用正则贪婪回溯：`(` 前的汉字 run 可能比词长（想起重逢(chong2 feng2)
+/// 的词是 重逢），而音节数唯一确定字数 → 直接取 run 的最后 n 个字（n=音节数）。
+pub fn display_to_tags(text: &str) -> String {
+    let tag_re = tag_re();
+    let mut out = String::with_capacity(text.len());
+    let mut pos = 0usize; // 按 TAG 分段：段内做显示格式转换，TAG 本体原样保留
+    for m in tag_re.find_iter(text).flatten() {
+        out.push_str(&convert_display_seg(&text[pos..m.start()]));
+        out.push_str(m.as_str());
+        pos = m.end();
+    }
+    out.push_str(&convert_display_seg(&text[pos..]));
+    out
+}
+
+fn convert_display_seg(seg: &str) -> String {
+    let chars: Vec<char> = seg.chars().collect();
+    let mut out: Vec<char> = Vec::with_capacity(chars.len());
+    let mut i = 0usize;
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '(' && i > 0 && is_han(chars[i - 1]) {
+            // 找配对的 ')'（取第一个；inner 里不允许再出现 '(' 会被音节校验拦下）
+            if let Some(close_rel) = chars[i..].iter().position(|&cc| cc == ')') {
+                let close = i + close_rel;
+                let inner: String = chars[i + 1..close].iter().collect();
+                let toks: Vec<&str> = inner.split_whitespace().collect();
+                let n = toks.len();
+                // 词 = ( 前紧邻 n 个汉字；先量出 run 长度
+                let mut run = 0usize;
+                while run < 24 && run < i && is_han(chars[i - 1 - run]) {
+                    run += 1;
+                }
+                if n >= 1 && n <= 24 && n <= run && toks.iter().all(|t| is_syl_tok(t)) {
+                    let word: String = chars[i - n..i].iter().collect();
+                    out.truncate(out.len() - n); // 撤回已入缓冲的词字
+                    out.extend("[[".chars());
+                    out.extend(word.chars());
+                    out.push('|');
+                    out.extend(toks.join(" ").chars());
+                    out.extend("]]".chars());
+                    i = close + 1;
+                    continue;
+                }
+            }
+        }
+        out.push(c);
+        i += 1;
+    }
+    out.into_iter().collect()
+}
+
+/// 引擎格式 → 显示格式：`[[福分|fu2 fen4]]` → `福分(fu2 fen4)`。
+/// 只转换合法 TAG（词纯汉字、音节全合法、个数相等）；不合法的原样保留
+/// （引擎/PinyinInline 仍能消费），绝不丢内容。
+pub fn tags_to_display(text: &str) -> String {
+    let tag_re = tag_re();
+    let mut out = String::with_capacity(text.len());
+    let mut pos = 0usize;
+    for caps in tag_re.captures_iter(text).flatten() {
+        let whole = caps.get(0).unwrap();
+        let word = caps.get(1).map(|g| g.as_str()).unwrap_or("");
+        let pys_raw = caps.get(2).map(|g| g.as_str()).unwrap_or("");
+        let toks: Vec<&str> = pys_raw.split_whitespace().collect();
+        let ok = is_han_word(word)
+            && !toks.is_empty()
+            && toks.len() == word.chars().count()
+            && toks.iter().all(|t| is_syl_tok(t));
+        if ok {
+            out.push_str(&text[pos..whole.start()]);
+            out.push_str(word);
+            out.push('(');
+            out.push_str(&toks.join(" "));
+            out.push(')');
+        } else {
+            out.push_str(&text[pos..whole.end()]);
+        }
+        pos = whole.end();
+    }
+    out.push_str(&text[pos..]);
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -743,5 +859,64 @@ mod tests {
         let ann = crate::engine::annotate_line(&data, raw);
         let out = apply(&data, raw, &ann, &st);
         assert!(out.contains("hang2"), "{}", out);
+    }
+
+    // ---- 显示格式（字词(pinyin)）↔ 引擎格式（[[字词|pinyin]]）转换 ----
+
+    #[test]
+    fn test_display_to_tags_basic() {
+        assert_eq!(display_to_tags("福分(fu2 fen4)"), "[[福分|fu2 fen4]]");
+        // 混排：普通文本与注音
+        assert_eq!(
+            display_to_tags("他很看重(kan4 zhong4)这份情谊。"),
+            "他很[[看重|kan4 zhong4]]这份情谊。"
+        );
+        // 儿化 none5 占位 / v 写 ü
+        assert_eq!(display_to_tags("老头儿(lao3 tour2 none5)"), "[[老头儿|lao3 tour2 none5]]");
+        assert_eq!(display_to_tags("女儿(nv3 er2)"), "[[女儿|nv3 er2]]");
+        // 词 = ( 前紧邻汉字 run 的最后 n 个字（n=音节数）
+        assert_eq!(
+            display_to_tags("想起重逢(chong2 feng2)"),
+            "想起[[重逢|chong2 feng2]]"
+        );
+        // 单字注音紧跟多字 run
+        assert_eq!(display_to_tags("看重(zhong4)"), "看[[重|zhong4]]");
+    }
+
+    #[test]
+    fn test_display_to_tags_invalid_kept() {
+        // 字数≠音节数 → 不是注音，原样保留（当作普通括号文本）
+        assert_eq!(display_to_tags("北京(中国的首都)"), "北京(中国的首都)");
+        assert_eq!(display_to_tags("福分(fu2 fen)"), "福分(fu2 fen)");
+        // 音节非法（大写 / 无声调数字）
+        assert_eq!(display_to_tags("测试(Beijing)"), "测试(Beijing)");
+        assert_eq!(display_to_tags("了(le)"), "了(le)");
+    }
+
+    #[test]
+    fn test_display_to_tags_skips_tag_spans() {
+        // 已有 [[...]] 内部不做显示格式转换
+        assert_eq!(
+            display_to_tags("[[看重|zhong4]]福分(fu2 fen4)"),
+            "[[看重|zhong4]][[福分|fu2 fen4]]"
+        );
+    }
+
+    #[test]
+    fn test_tags_to_display_roundtrip() {
+        let tags = "他[[看重|kan4 zhong4]]这份[[情谊|qing2 yi4]]。";
+        let disp = tags_to_display(tags);
+        assert_eq!(disp, "他看重(kan4 zhong4)这份情谊(qing2 yi4)。");
+        assert_eq!(display_to_tags(&disp), tags);
+        // 儿化
+        let t2 = "[[老头儿|lao3 tour2 none5]]";
+        assert_eq!(display_to_tags(&tags_to_display(t2)), t2);
+    }
+
+    #[test]
+    fn test_tags_to_display_invalid_kept() {
+        // 词含非汉字 / 音节非法 → 保留引擎格式（下游仍能消费）
+        assert_eq!(tags_to_display("[[ABC|abc]]"), "[[ABC|abc]]");
+        assert_eq!(tags_to_display("[[福分|fu2 fen]]"), "[[福分|fu2 fen]]");
     }
 }

@@ -53,9 +53,11 @@ impl Engine {
 
     /// 完整编排入口（frontend_adapter.annotate 的 Rust 对应）：
     ///   - SSML（<speak>/<phoneme>）→ 原样放行
+    ///   - 显示格式注音 字词(pin1 yin2) → 转成引擎格式（前端主用格式，见 rules_layer）
     ///   - 已有 [[...]] 标记 → 原样保留，只注标记外的裸汉字段
     ///   - 每段：核心注音 → 增量规则（规则未装载则跳过）
-    /// 输出与 Python adapter 语义逐字节一致（annotate_tts 兜底层同源）。
+    /// 输出恒为引擎格式 [[...]]（PinyinInline 只认这个）；要显示格式由调用方
+    /// 经 tags_to_display 转出（.tts 写盘）。
     pub fn annotate_full(&self, text: &str) -> Option<String> {
         if text.is_empty() {
             return Some(text.to_string());
@@ -63,14 +65,16 @@ impl Engine {
         if rules_layer::is_ssml(text) {
             return Some(text.to_string()); // SSML 原样放行，绝不二次加工
         }
+        // 前端主用显示格式 字词(pin1)：入口先归一成引擎格式，非法括号内容原样保留
+        let text = rules_layer::display_to_tags(text);
         let tag_re = fancy_regex::Regex::new(rules_layer::TAG_OK).ok()?;
-        if !rules_layer::han_outside_tags(text) {
-            return Some(text.to_string()); // 已全注音 / 纯英文数字：直通
+        if !rules_layer::han_outside_tags(&text) {
+            return Some(text); // 已全注音 / 纯英文数字：直通（返回归一后的引擎格式）
         }
         let st = self.rules.read().unwrap().clone();
         let mut out: Vec<String> = vec![];
         let mut pos = 0usize; // 字节偏移
-        for m in tag_re.find_iter(text).flatten() {
+        for m in tag_re.find_iter(&text).flatten() {
             out.push(self._seg(&text[pos..m.start()], &st));
             out.push(m.as_str().to_string()); // 已有标记原样保留
             pos = m.end();
