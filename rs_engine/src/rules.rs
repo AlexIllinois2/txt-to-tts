@@ -453,10 +453,12 @@ pub fn fix_context(chars: &[char], py: Vec<String>) -> Vec<String> {
                 out[i] = "le5".into();
             }
         } else if ch == '好' && cur == "hao4" {
+            // "好事者"(好+事者 切坏时)也是 hào，豁免防误回
             let keep = (nxt == '奇' && nxt2 != '怪')
                 || (nxt == '学' && nxt2 != '生')
                 || sin(nxt, S_强胜斗动)
-                || (nxt == '高' && nxt2 == '骛');
+                || (nxt == '高' && nxt2 == '骛')
+                || (nxt == '事' && nxt2 == '者');
             if !keep {
                 out[i] = "hao3".into();
             }
