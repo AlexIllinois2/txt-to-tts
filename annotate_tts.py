@@ -95,12 +95,222 @@ _NEUTRAL = {
     "世故": "shi4 gu5", "丧气": "sang4 qi5",
 }
 
+# ---- 0b. 校正统计定点修正（.tmp/err_recorder.csv，逐词整词锁定）----
+# 说明：这些词条来自一次人工校正后的错音统计，均为"整个词"层面的确定性修正。
+# 只列语义单一、不存在反义语境的词；单字/语境相关的高频错音（地/得/着/应/长）
+# 改由后面的语境规则处理，避免把整词锁定成一种读音后误伤别的语境。
+# 注意：这里的读音是"本调"，末尾三声字仍会被 tone3_sandhi 按相邻读音变调。
+ERR_FIX = {
+    # 高频词（统计 count >= 10）
+    "反应": "fan3 ying4",            # 151（CSV 的 right=ying1 系校准笔误，按词典 fǎn yìng 锁 yìng）
+    "东西": "dong1 xi5",             # 138（本书中一律是"物件"义）
+    "东西南北": "dong1 xi1 nan2 bei3",  # 方位义保护：不受上条轻声化影响
+    "半晌": "ban4 shang5",           # 39+5
+    "应声": "ying4 sheng1",          # 22
+    "睡不着": "shui4 bu4 zhao2",     # 13（zháo=入睡，非动态助词 zhe）
+    "冲着": "chong4 zhe5",           # 12
+    "汤君赫应": "tang1 jun1 he4 ying4",  # 11（应答义）
+    "迷迷糊糊": "mi2 mi2 hu2 hu2",   # 10
+    "额发": "e2 fa4",                # 10（头发义 fà）
+    "乍一看": "zha1 yi2 kan4",       # 8
+    "汤汤": "tang1 tang1",           # 8（人名/叠词，非古语 shāng shāng）
+    "牵着手": "qian1 zhe5 shou3",    # 8+3
+    "睡得": "shui4 de5",             # 8
+    "应道": "ying4 dao4",            # 7
+    "挑眉": "tiao3 mei2",            # 7
+    "更深": "geng4 shen1",           # 7（副词"更加"，非三更 gēng）
+    "着床": "zhe5 chuang2",          # 7
+    # 中频词（count 3~7）
+    "过得": "guo4 de5",
+    "下载": "xia4 zai4",
+    "哑得": "ya3 de5",
+    "绊子": "ban4 zi5",
+    "衬得": "chen4 de5",
+    "褪去": "tui4 qu4",
+    "上级": "shang4 ji1",
+    "将门": "jiang1 men2",
+    "开得足": "kai1 de5 zu2",
+    "胳膊肘": "ge1 bo5 zhou2",
+    "落子": "la4 zi5",
+    "诱哄": "you4 hong3",
+    "几米": "ji3 mi3",
+    "几米远": "ji3 mi3 yuan3",
+    "烫得": "tang4 de5",
+    "落下来": "luo4 xia4 lai2",
+    "那行": "na4 hang2",             # "那行(业)"，非"那行(xíng)"
+    "长桌": "chang2 zhuo1",
+    "沉着脸": "chen2 zhe5 lian3",    # 沉下脸，非"沉着 chén zhuó"
+    "上划": "shang4 hua2",
+    "低得": "di1 de5",
+    "呼呼地": "hu1 hu1 de5",
+    "困得": "kun4 de5",
+    "大得": "da4 de5",
+    "好得快": "hao3 de5 kuai4",
+    "引着": "yin3 zhe5",
+    "忍不住": "ren3 bu4 zhu4",
+    "报道": "bao4 dao3",
+    "挨过": "ai2 guo4",
+    "支着": "zhi1 zhe5",
+    "激得": "ji1 de5",
+    "着想": "zhe5 xiang3",
+    "着手": "zhe5 shou3",
+    "碎发": "sui4 fa4",
+    "缝得": "feng2 de5",             # 缝纫义 féng
+    "落下": "luo4 xia4",
+    "落了空": "luo4 le5 kong1",
+    "轻得": "qing1 de5",
+    "迈得": "mai4 de5",
+    "那得": "na4 dei3",
+    "醉得": "zui4 de5",
+    "长时间": "chang2 shi2 jian1",
+    "长评": "chang2 ping2",
+    "颠得": "dian1 de5",
+    "黑头发": "hei1 tou2 fa5",
+    "不耐地": "bu2 nai4 de5",
+    "从那以后": "cong2 na4 yi4 hou4",
+    "冯博一": "feng2 bo2 yi4",       # 人名末字 yī 本调
+    "凉得": "liang2 de5",
+    "包得": "bao1 de5",
+    "取篇": "qu3 pian4",
+    "叠得": "die2 de5",
+    "古朴": "gu3 pu3",
+    "后弹": "hou4 tan2",
+    "得乱成": "de5 luan4 cheng2",
+    "得少": "de5 shao3",
+    "得慢": "de5 man4",
+    "得来": "dei3 lai2",
+    "得烦": "de5 fan2",
+    "拐得": "guai3 de5",
+    "拦得": "lan2 de5",
+    "拧上": "ning3 shang4",
+    "拽起来": "zhuai4 qi3 lai5",
+    "撇撇嘴": "pie3 pie2 zui3",
+    "放得开": "fang4 de5 kai1",
+    "数十个": "shu3 shi2 ge4",
+    "数着": "shu3 zhe5",
+    "查查": "cha2 cha2",
+    "正中": "zheng4 zhong4",
+    "浸得": "jin4 de5",
+    "涨得": "zhang3 de5",
+    "深地": "shen1 de5",
+    "湿得": "shi1 de5",
+    "灌得": "guan4 de5",
+    "熏得": "xun1 de5",
+    "琢磨": "zuo2 mo5",              # 思考义 zuó mo（非雕刻 zhuó mó）
+    "留长评": "liu2 chang2 ping2",
+    "瘦得": "shou4 de5",
+    "白得": "bai2 de5",
+    "相地": "xiang4 de5",
+    "眨眼睛": "zha2 yan3 jing5",
+    "硬得": "ying4 de5",
+    "磕得": "ke1 de5",
+    "磕得严": "ke1 de5 yan2",
+    "空座": "kong4 zuo4",
+    "第二只": "di4 er4 zhi1",
+    "粘着": "nian2 zhe5",
+    "红得": "hong2 de5",
+    "练习薄": "lian4 xi2 bu4",       # 即"练习簿" bù
+    "细得": "xi4 de5",
+    "崽子": "zai3 zi5",
+    "背回": "bei1 hui2",
+    "脏得": "zang1 de5",
+    "落下去": "luo4 xia4 qu4",
+    "蒸得": "zheng1 de5",
+    "解法": "jie3 fa3",
+    "解酒": "jie2 jiu3",
+    "诱哄道": "you4 hong3 dao4",
+    "软得": "ruan3 de5",
+    "还给": "hai2 gei3",
+    "还长": "hai2 chang2",
+    "这得": "zhe4 dei3",
+    "长地": "chang2 de5",
+    "长留": "chang2 liu2",
+    "长腿": "chang2 tui3",
+    "陡地": "dou3 de5",
+    "面热地": "mian4 re4 de5",
+    "骑得": "qi2 de5",
+    # 名词性"地"：大词表误标 de5，必须读 di4
+    "地毯": "di4 tan3",
+    "地点": "di4 dian3",
+    "地震": "di4 zhen4",
+    "地面": "di4 mian4",
+    "着地": "zhao2 di4",
+    "挑水": "tiao1 shui3",
+    # 第二批：统计中其余语义单一的整词
+    "儿子": "er2 zi5",
+    "宝贝儿子": "bao3 bei4 er2 zi5",
+    "小崽子": "xiao2 zai3 zi5",
+    "仙子": "xian1 zi3",
+    "恶心": "e3 xin1",
+    "事假": "shi4 jia4",
+    "病假": "bing4 jia4",
+    "请假": "qing3 jia4",
+    "极度": "ji2 du4",
+    "极差": "ji2 cha4",
+    "击中": "ji1 zhong4",
+    "投不中": "tou2 bu4 zhong4",
+    "查地": "cha2 de5",
+    "应茴": "ying1 hui2",
+    "他应": "ta1 ying4",
+    "地应": "de5 ying4",
+    "一月": "yi1 yue4",             # 月份 yī yuè（非"一个"的变调 yí）
+    "行李箱": "xing2 li5 xiang1",
+    "试卷": "shi4 juan4",
+    "物体": "wu4 ti3",
+    "日积月累": "ri4 ji1 yue4 lei3",
+    "记者": "ji4 zhe3",
+    "仔细": "zi3 xi4",
+    "任泽凯": "ren2 ze2 kai3",
+    "司机": "si1 ji1",
+    "吴处": "wu2 chu4",
+    "哥哥": "ge1 ge5",
+    "音乐": "yin1 yue4",
+    "重逢": "chong2 feng2",
+    "路虎": "lu4 hu3",
+    "通电话": "tong1 dian4 hua4",
+    "可乐": "ke3 le4",
+    "子弹": "zi3 dan4",
+    "炮弹": "pao4 dan4",
+    "炸弹": "zha4 dan4",
+    "弹丸": "dan4 wan2",
+    "弹药": "dan4 yao4",
+    "导弹": "dao3 dan4",
+    "手榴弹": "shou3 liu2 dan4",
+    "目的": "mu4 di4",
+    "的确": "di2 que4",
+}
+
 # ---- 1. 单字覆盖（经查证确认 pypinyin 默认读音错误）----
 load_single_dict({ord("嗯"): "en2"})    # pypinyin 给 n2，非法音节
 load_single_dict({ord("挣"): "zheng4"})  # 小说语境=挣钱/挣命 zhèng（挣扎由词组覆盖回 zheng1）
 load_single_dict({ord("喦"): "yan2"})    # 吕喦（吕洞宾本名）读 yán，pypinyin 误读 nie4
 load_single_dict({ord("\uf979"): "liang2"})  # 兼容区异体"凉"(U+F979，风凉一词)
 load_single_dict({ord("颇"): "po1"})    # pypinyin 单字默认 po3（非规范音）；颇只有 pō 一读，大词表词条均为 po1
+# 校正统计中语义单一的单字（其余多音字仍交给词组/语境规则）
+load_single_dict({
+    ord("怔"): "zheng4",  # 发怔 zhèng（怔忡 zhēng 小说语境不出现）
+    ord("拽"): "zhuai4",  # 拖拽 zhuài
+    ord("查"): "cha2",    # 检查 chá（姓氏 zhā 不出现）
+    ord("掺"): "chan1",   # 掺杂 chān
+    ord("晃"): "huang4",  # 摇晃 huàng（晃眼 huǎng 由词组处理）
+    ord("呢"): "ne5",     # 语气词 ne（呢喃 ní 由词组处理）
+    # 下列单字在小说里以校正统计所指的读音为主；词组词典会覆盖
+    # "长大/家长/子弹/背后/差别/计划/歌曲/中国"等本调或另一读音的复合词。
+    ord("长"): "chang2",  # 长度 cháng（家长/生长/长辈等由词组保护 zhǎng）
+    ord("弹"): "tan2",    # 弹琴/弹指 tán（子弹/炮弹/弹药等由词组保护 dàn）
+    ord("背"): "bei1",    # 背着/背回 bēi（背后/背影/背叛等由词组保护 bèi）
+    ord("挑"): "tiao3",   # 挑眉/挑衅 tiǎo（挑担/挑选/挑拣由词组保护 tiāo）
+    ord("撇"): "pie3",    # 撇嘴 piě（撇开由词组保护 piē）
+    ord("笼"): "long3",   # 笼罩 lǒng（笼子/灯笼/鸟笼由词组保护 lóng）
+    ord("恶"): "e3",      # 恶心 ě（恶人/邪恶/厌恶由词组保护）
+    ord("拧"): "ning3",   # 拧上/拧开 nǐng
+    ord("差"): "chai1",   # 出差/差事 chāi（差别/差距/极差由词组保护）
+    ord("划"): "hua2",    # 划船/划算 huá（计划/规划/划分由词组保护 huà）
+    ord("喝"): "he4",     # 喝彩/吆喝 hè（喝水/喝茶由词组保护 hē）
+    ord("奔"): "ben4",    # 投奔 bèn（奔跑/奔赴由词组保护 bēn）
+    ord("曲"): "qu3",     # 歌曲/曲调 qǔ（弯曲/曲折由词组保护 qū）
+    ord("中"): "zhong4",  # 击中/中奖 zhòng（中国/空中/中间由词组保护 zhōng）
+})
 
 # ---- 2. 大词组词典（41.3万条，系统性覆盖多音字词组读音）----
 if os.path.exists(LARGE_DICT):
@@ -171,6 +381,9 @@ if os.path.exists(LARGE_DICT):
     # (先生/明白/念叨/小子/心思/思量)。全书增量预览：63 词均由本调或三声变调
     # 残值(dir2)收敛到规范轻声，无反向改动。
     for _w, _py in _NEUTRAL.items():
+        big[_w] = [[s] for s in _py.split()]
+    # 校正统计定点词条（最先生效，长 run 里被 jieba 切开时由 PHRASES/NOVEL_KEYS 兜底）
+    for _w, _py in ERR_FIX.items():
         big[_w] = [[s] for s in _py.split()]
     load_phrases_dict(big)
     big = None  # 释放内存
@@ -288,6 +501,8 @@ PHRASES = {
     "没过几天": [["mei2"], ["guo4"], ["ji3"], ["tian1"]],
     # v26 轻声词表：与 big 层同源，long run 切坏时兜底（NOVEL_KEYS 会重查整词）。
     **{_w: [[s] for s in _py.split()] for _w, _py in _NEUTRAL.items()},
+    # 校正统计定点词条：整词重查兜底，防止长 run 贪心切坏后退回单字默认音。
+    **{_w: [[s] for s in _py.split()] for _w, _py in ERR_FIX.items()},
 }
 load_phrases_dict(PHRASES)
 # 多字块"处"名词义兜底：长 run 贪心匹配时这些块可能被取到 chu3，
@@ -315,10 +530,22 @@ DE_VERB = set(
     # 补充：X得+补语 常见形容词/动词（吓得/气得/死得/活得/混得/少得可怜/免得/值得/舍得…）
     "吓气急愁忙乐美羞慌疼累饿渴冷热喜惊躁笨蠢嫩死活混杀少免值舍"
 )
+# 校正统计补集：与 DE_VERB 分开，避免"地大/地长"这类名词搭配被误改。
+# 地X 中 X 是状语后接的动词；X得 中 X 是补语前的谓词（含大量形容词）。
+DE_VERB_EXTRA = set(
+    "朝去摇出响用向帮靠到叹唱射待抖挂掉漏绕缩要起串仰冒别堵岔弓弱往放斗沉泡滑漫直被谈蹭醒"
+)
+DE2_PREV_EXTRA = set(
+    "睡烫衬哑激烧低困大凉包叠轻迈醉颠堵夹守拐拦浸涨湿灌熏瘦白硬磕细脏蒸骑猜想慢冷热酸甜"
+    "吹好快强远"
+    "苦辣慌怕乐美羞疼累饿渴急忙傻笨蠢嫩死活显隐明暗深浅长短宽厚薄重动"
+)
 DE2_AFTER = set("到以知罪分手势利闲空度逞胜救奖名宠志偿当力法体宜计靠意手")
 # "满地/遍地/大地..."的"地"是名词（地面/地上）读 di4，不因后接动词变 de5。
 # "满地找牙/满地都是血"曾误变 de5。这些前缀后"地"=处所名词。
 DI4_NATURE_PREV = set("满遍大天福此原缘草雪泥沙土水冰火山林田城街屋室院墙门河海江湖山")
+# run 末尾"X地"中 X 是动词/名词（扫地、阵地、落地、着地…），"地"读 di4 不变。
+DI4_NOUN_END_PREV = set("扫抹擦拖耕种翻倒落坠着钻爬趴躺站坐营阵战场基产领驻当本耕荒湿旱盐菜花果园墓陆圣仙工空")
 # 例外："X地"是副词短语时"地"仍读 de5（不因前字在白名单而保持 di4）。
 # 按"前两字"判断：开门见山地/光明正大地/汗水地/泪水地/恼火地 等固定短语。
 # 注意：天悬火地铺水（对偶"火地"）、最大地盘/强大地仙（名词词根 地盘/地仙）不受影响。
@@ -341,7 +568,7 @@ XINSI_MODIFIER = set("少怀门花小贼歪闲坏有没起动费黑机私心幼�
 SI_VERB_NEXT = set("量考索")
 DE_YU = set("目确标矢")   # 目的/的确/标的/众矢之的 → dì
 # "X+得"表"必须"读děi3 的前字（就得/总得/非得/还得/都得/我得/你得/他得…）
-DEI3_PREV = set("就总非还都我你他她咱")
+DEI3_PREV = set("就总非还都我你他她咱那这可")
 DEI3_KEEP_NEXT = DE2_AFTER | {"了", "出"}   # 得到/得以/得出/得逞/得了→保留dé2；得起→de5
 # 脏 zàng 仅限器官词（心脏/五脏/内脏/脏腑）；脏活/脏东西/嫌脏等"不干净"义读 zāng
 ZANG_ORGAN_PREV = set("心五内肝脾肾肺胰")
@@ -349,6 +576,8 @@ ZANG_ORGAN_PREV = set("心五内肝脾肾肺胰")
 DU_ANIMAL_PREV = set("鱼羊牛猪毛")
 # 得de5：V得+趋向补语（配上/顾上/拦住/耐得住），jieba 常把"V得"切整词使决策层够不到，
 # 下沉到字符级。前字是模态/否定/形容词时跳过（不得/只得/难得/不好）。
+# 校正统计：着zhuó 的保留词（着落/着装/着陆/着色/着重/着实/附着）
+ZHUO2_KEEP = set("落装陆色重实")
 DE5_COMPL_NEXT = set("上下住起")
 DE5_COMPL_PREV_SKIP = set("不没只须得可难好很太最够能会要将才就还都我又被让叫给")
 # "过得+程度/状态补语"读 de5（过得好/过得如何/过得悠哉）；排除"功过得失"(dé)
@@ -512,16 +741,29 @@ def fix_context(chars, py):
         nxt = chars[i+1] if i + 1 < n else ""
         nxt2 = chars[i+2] if i + 2 < n else ""
         if ch == "地" and out[i] == "di4":
-            if not nxt or nxt in DE_NOUN_SUFFIX:
+            if not nxt:
+                # run 末的"地"：多为状语标记（慢慢地/深地/倾地/查地/单字"地"）。
+                # "大地/满地/扫地/阵地/落地"等处所/宾语名词保持 di4；
+                # "开门见山地/汗水地"等副词短语仍由 DI4_ADV_EXCLUDE 翻回 de5。
+                prev2 = chars[i-2] if i >= 2 else ""
+                if (prev in DI4_NATURE_PREV
+                        and prev2 + prev not in DI4_ADV_EXCLUDE):
+                    continue
+                if prev in DI4_NOUN_END_PREV:
+                    continue
+                out[i] = "de5"
+                continue
+            if nxt in DE_NOUN_SUFFIX:
                 continue
             # "满地找牙/满地都是血"的"地"是处所名词 di4，不因后接动词变 de5
             # 但"开门见山地/光明正大地/汗水地/恼火地"是副词短语，前两字命中排除集时仍变 de5
             prev2 = chars[i-2] if i >= 2 else ""
-            if prev in DI4_NATURE_PREV and prev2 + prev not in DI4_ADV_EXCLUDE:
+            if ((prev in DI4_NATURE_PREV and prev2 + prev not in DI4_ADV_EXCLUDE)
+                    or prev in DI4_NOUN_END_PREV):
                 continue
             if prev in DE5_AFTER:
                 out[i] = "de5"
-            elif nxt in DE_VERB:
+            elif nxt in DE_VERB or nxt in DE_VERB_EXTRA:
                 out[i] = "de5"
         elif ch == "得":
             # 不依赖原始值（大词表可能直接给 de5/dei3）
@@ -539,8 +781,29 @@ def fix_context(chars, py):
             ):
                 # V得+趋向补语 / 过得+状态补语 → de5（补语标记）
                 out[i] = "de5"
-            elif prev in DE_VERB and nxt not in DE2_AFTER:
+            elif out[i] == "dei3" and prev not in DEI3_PREV and prev != "少":
+                # 大词表把部分"得"误标成 děi（必须义）；非 modal 前字一律回补语 de5
                 out[i] = "de5"
+            elif (prev in DE_VERB or prev in DE2_PREV_EXTRA) and nxt not in DE2_AFTER:
+                out[i] = "de5"
+        elif ch == "着" and out[i] in ("zhuo2", "zhao2", "zhao1"):
+            # 校正统计：着绝大多数是动态助词 zhe5；仅以下两类保留本调。
+            # 该规则下沉到字符级，覆盖 jieba 把"牵着手/着眼/沉着脸"切成整词块的情况。
+            prev2 = chars[i-2] if i >= 2 else ""
+            if nxt in ZHUO2_KEEP or prev == "附":
+                out[i] = "zhuo2"          # 着落/着装/着陆/着色/着重/着实/附着
+            elif nxt in ("凉", "火", "急", "迷", "地") \
+                    or prev in ("睡", "点", "找", "猜") \
+                    or (prev in ("不", "没") and prev2 in ("睡", "点", "找")):
+                out[i] = "zhao2"          # 着凉/着火/着急/着迷/着地/睡不着/点着
+            else:
+                out[i] = "zhe5"           # 牵着/想着/拿着/看着/随着…
+        elif ch == "应" and out[i] == "ying1":
+            # 应答义 yìng：单独成词或后接"道/声/答/允"。
+            # "理应/应当/应该/反应/应酬"等由词组词典锁定，不走这里。
+            if not nxt or nxt in "道声答允":
+                if not prev or prev not in "理该宜须允":
+                    out[i] = "ying4"
         elif ch == "的" and out[i] == "di4" and prev and prev not in DE_YU:
             out[i] = "de5"
         elif ch == "观" and out[i] == "guan1" and nxt == "主":
@@ -713,6 +976,22 @@ def annotate_run(run):
                 py[start:start + k] = wp
         if word in CHU_NOUN_BLOCKS and py[start + k - 1] == "chu3":
             py[start + k - 1] = "chu4"
+
+    # 单字成块虚词兜底：长 run 中 jieba 切词粒度造成的漏网，只处理单字块，
+    # 名词性"大地/扫地/地带/地点"等因是整词块而不会受影响。
+    for start, k, word in words:
+        if k != 1:
+            continue
+        if word == "操" and py[start] == "cao1":
+            py[start] = "cao4"   # 感叹词"操！"（"操起"等动词搭配不成单字块）
+        elif word == "倒" and py[start] == "dao4" and start + 1 >= len(chars):
+            py[start] = "dao3"   # run 末尾单字"倒"=倒下；"倒是/倒退"等由语境规则保持 dao4
+        elif word == "得" and py[start] == "de2":
+            prev = chars[start-1] if start > 0 else ""
+            nxt = chars[start+1] if start + 1 < len(chars) else ""
+            if (prev not in DEI3_PREV and prev != "少"
+                    and nxt not in DE2_AFTER and nxt != "了"):
+                py[start] = "de5"
 
     # 全书通用三声连读变调（基于最终读音，跨块边界自然处理：块间无标点的相邻字也变）
     py = tone3_sandhi(py, chars)
