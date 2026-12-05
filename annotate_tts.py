@@ -847,7 +847,7 @@ def fix_context(chars, py):
             # 淹没义前字是"渐/水/潮"等，不在副词集且后字是人名，保持 mo4。
             prev_c = chars[i-1] if i > 0 else ""
             nxt2 = chars[i+2] if i+2 < n else ""
-            if nxt2 in "多几半两三四十数整上完了一剑问脑" or prev_c in "就还都也未曾从全乎根压":
+            if nxt2 and nxt2 in "多几半两三四十数整上完了一剑问脑" or prev_c in "就还都也未曾从全乎根压":
                 out[i] = "mei2"
         elif ch == "铺" and out[i] == "pu4" and i+1 < n \
                 and chars[i+1] in "以设垫盖展开满在着了下上床路被陈":
@@ -957,13 +957,13 @@ def fix_context(chars, py):
             prev2 = chars[i-2] if i >= 2 else ""
             if nxt in ZHUO2_KEEP or prev in ("附", "执", "沉"):
                 out[i] = "zhuo2"          # 着落/着装/着陆/着色/着重/着实/附着/执着/沉着
-            elif nxt == "地" and prev in "铲蹭擦贴拖滑踩划抹擦拭":
+            elif nxt == "地" and prev and prev in "铲蹭擦贴拖滑踩划抹擦拭":
                 out[i] = "zhe5"           # 铲着地滑来滑去：V+着+地（处所宾语），非"着地"着陆
             elif nxt == "凉" \
                     or (nxt == "火" and nxt2 not in "气光焰苗") \
                     or (nxt == "迷" and nxt2 not in "离茫") \
                     or nxt == "急" \
-                    or (nxt == "地" and prev not in "铲蹭擦贴拖滑踩划抹拭") \
+                    or (nxt == "地" and (not prev or prev not in "铲蹭擦贴拖滑踩划抹拭")) \
                     or prev in ("睡", "点", "找", "猜") \
                     or (prev in ("不", "没") and prev2 in ("睡", "点", "找")):
                 out[i] = "zhao2"          # 着凉/着火/着急/着迷/着地/睡不着/点着
@@ -988,16 +988,25 @@ def fix_context(chars, py):
                 out[i] = "huan2"
             elif prev in ("偿", "归", "返") :
                 out[i] = "huan2"         # 偿还/归还/返还未成词时兜底
-            elif prev in "得去要":
+            elif prev and prev in "得去要":
                 out[i] = "huan2"         # 我得还他/我去还/要还钱：偿还义 huán
+            elif nxt == "了" and nxt2 in "钱债账贷愿情人":
+                out[i] = "huan2"         # 还了钱/还了债/还了人情：偿还义 huán
+        elif ch == "长" and out[i] == "chang2":
+            # 单字块"长"被 jieba 切开后默认 cháng；增长/生长义 zhǎng 按语境补回。
+            # "绳子长了(两寸)"= cháng 不动（"了"后接名词本事/见识等才翻 zhǎng）。
+            if (nxt and nxt in "本事见识学问记性心眼出息脾气力气胆子个子个儿尾巴翅膀高高大") \
+                or (nxt == "了" and nxt2 and nxt2 in "本事见识学问记性心眼出息脾气力气胆子个子个儿") \
+                or (prev and prev in "生增猛陡急忘没白才刚正在正"):
+                out[i] = "zhang3"
         elif ch == "还" and out[i] == "huan2":
             # 全量自检发现：部分副词"还"(hái)被 pypinyin 误标 huán。
             # 后字是这些副词搭配时改回 hái（还顾得上/还伤了/还在/还来得及）。
-            if nxt in "顾伤在得有是能会要想觉变又只情报" and prev not in ("偿", "归", "返", "交"):
+            if nxt and nxt in "顾伤在得有是能会要想觉变又只情报" and prev not in ("偿", "归", "返", "交"):
                 out[i] = "hai2"
         elif ch == "朝" and out[i] == "zhao1":
             # 朝廷/朝会义读 cháo；早晨义(朝阳/朝霞/朝露/朝夕/今朝)保持 zhāo
-            if nxt in "会廷堂政臣野代贡聘仪班列议旨令纲贺参拜":
+            if nxt and nxt in "会廷堂政臣野代贡聘仪班列议旨令纲贺参拜":
                 out[i] = "chao2"
         elif ch == "倒" and out[i] == "dao4":
             # 倒下/倒塌/倒霉义 dǎo：大词表与 pypinyin 默认多标 dao4，按语境补回 dao3。
@@ -1015,9 +1024,9 @@ def fix_context(chars, py):
                 out[i] = "dao3"
             elif nxt == "在" and (nxt2 in DAO3_ZAI or nxt2 == "了"):  # 倒在血泊/沙发上/倒在了
                 out[i] = "dao3"
-            elif nxt == "过" and nxt2 == "气" and prev in "还没还喘缓顺":  # 倒不过气来
+            elif nxt == "过" and nxt2 == "气" and prev and prev in "还没还喘缓顺":  # 倒不过气来
                 out[i] = "dao3"
-            elif nxt == "去" and prev in "后仰斜栽歪跌坐池泳缸盆":  # 向后/后仰倒去/朝泳池倒去
+            elif nxt == "去" and prev and prev in "后仰斜栽歪跌坐池泳缸盆":  # 向后/后仰倒去/朝泳池倒去
                 out[i] = "dao3"
             elif nxt == "了":
                 window = "".join(chars[i+2:i+7])
@@ -1051,7 +1060,7 @@ def fix_context(chars, py):
             # 动态助词"了"读 le5（err_recorder2：下[了]结论/破摔[了]…单字块漏网）。
             # 仅这些"了"字词保留 liǎo：了解/了结/了却/了然/了断/了账/了得(如)/
             # 不得了/了不得/受不了/直截了当/一了百了。
-            if nxt in "解结却然断账得如" or (nxt == "不" and nxt2 == "得") \
+            if nxt and nxt in "解结却然断账得如" or (nxt == "不" and nxt2 == "得") \
                     or prev in ("截", "受") or (prev == "一" and nxt == "百"):
                 pass
             else:
@@ -1070,13 +1079,15 @@ def fix_context(chars, py):
         elif ch == "处" and out[i] == "chu4":
             # 相处/处理/处男 chǔ；处所/到处/好处 chù（整词块保护）。
             # 单字块"处得(相当不错)/处男/还是处(吧)"是动词/处男义 chǔ。
-            if nxt in "得男" or (prev in "是还" and (not nxt or nxt in "，。吧！？ ")):
+            if (nxt and nxt in "得男") or (prev and prev in "是还" and (not nxt or nxt in "，。吧！？ ")):
                 out[i] = "chu3"
         elif ch == "中" and out[i] == "zhong1" \
                 and ((nxt == "春" and nxt2 == "药") or (nxt == "的" and nxt2 == "药")):
             out[i] = "zhong4"   # 中(zhòng)春药/中的药性：中毒义，大词表单字给 zhong1
         elif ch == "操" and out[i] == "cao1" \
-                and (nxt == "得" or prev in "白被让给把"):
+                and (nxt == "得" or (prev and prev in "白被让给把")
+                     or (not prev and nxt != "起")):
+            # run 开头单字"操"默认粗口 cao4；但"操起(斧头)"=cāo1，排除之
             out[i] = "cao4"     # 操(cao4)得/白操/被操：粗口动词；操场/操作等整词块不受影响
         elif ch == "看" and out[i] == "kan1" and nxt not in "守护紧":
             out[i] = "kan4"     # 看(kàn)门禁屏幕/回头看：单字块"看"默认 kàn（看守/看护 kān 由整词块与排除集保护）
@@ -1199,14 +1210,18 @@ def annotate_run(run):
                 py[start:start + k] = wp
         if word in CHU_NOUN_BLOCKS and py[start + k - 1] == "chu3":
             py[start + k - 1] = "chu4"
+        if word == "长长" and (start + k < len(chars) and chars[start + k] != "的"):
+            # 叠词动词"长长见识/长长记性"= zhǎngzhǎng；"长长的"形容词由整词块保护
+            py[start:start + k] = ["zhang3", "zhang3"]
 
     # 单字成块虚词兜底：长 run 中 jieba 切词粒度造成的漏网，只处理单字块，
     # 名词性"大地/扫地/地带/地点"等因是整词块而不会受影响。
     for start, k, word in words:
         if k != 1:
             continue
-        if word == "操" and py[start] == "cao1":
-            py[start] = "cao4"   # 感叹词"操！"（"操起"等动词搭配不成单字块）
+        if word == "操" and py[start] == "cao1" \
+                and not (start + 1 < len(chars) and chars[start+1] == "起"):
+            py[start] = "cao4"   # 感叹词"操！"/操你（"操起(斧头)"=cāo1 排除）
         elif word == "儿" and py[start] == "er2":
             # 单字块"儿"=儿化后缀读轻声 er5（这块儿/鼻音儿/一段儿时间/合伙儿）；
             # "女儿/儿子/婴儿"等实义由整词块保护，不会进这里。err_recorder2 39 条。
