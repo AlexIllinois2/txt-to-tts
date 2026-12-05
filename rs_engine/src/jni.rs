@@ -51,6 +51,8 @@ pub extern "system" fn Java_com_bd_tts_frontend_RustBridge_nativeInit(
 }
 
 /// 返回注音文本；未就绪 / panic / 任何错误返回 null（Kotlin 按原文兜底）。
+/// 完整编排（frontend_adapter.annotate 的 Rust 对应）：SSML 放行 / 已有
+/// [[...]] 标记保留 / 逐段核心注音 + 增量规则。
 #[no_mangle]
 pub extern "system" fn Java_com_bd_tts_frontend_RustBridge_nativeAnnotateLine(
     mut env: JNIEnv,
@@ -67,10 +69,56 @@ pub extern "system" fn Java_com_bd_tts_frontend_RustBridge_nativeAnnotateLine(
             .to_string_lossy()
             .into_owned();
         let engine = crate::engine_ready()?;
-        Some(engine.annotate_line(&input))
+        engine.annotate_full(&input)
     }));
     match result {
         Ok(Some(out)) => match env.new_string(&out) {
+            Ok(s) => s.into_raw(),
+            Err(_) => std::ptr::null_mut(),
+        },
+        _ => std::ptr::null_mut(),
+    }
+}
+
+/// 装载增量规则。merged = merged_unified_rule 文本（null = 清空）；
+/// extra = 外挂规则 LINES 文本（最高权重；null = 清外挂层）。
+/// 返回规则概况（诊断页文案），失败返回 null（Kotlin 记日志）。
+#[no_mangle]
+pub extern "system" fn Java_com_bd_tts_frontend_RustBridge_nativeSetRules(
+    mut env: JNIEnv,
+    _thiz: JObject,
+    merged: JString,
+    extra: JString,
+) -> *mut jni::sys::_jobject {
+    if !INIT_OK.load(Ordering::Acquire) {
+        return std::ptr::null_mut();
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| -> Option<String> {
+        let engine = crate::engine_ready()?;
+        let m = if merged.is_null() {
+            None
+        } else {
+            Some(
+                env.get_string(&merged)
+                    .ok()?
+                    .to_string_lossy()
+                    .into_owned(),
+            )
+        };
+        let e = if extra.is_null() {
+            None
+        } else {
+            Some(
+                env.get_string(&extra)
+                    .ok()?
+                    .to_string_lossy()
+                    .into_owned(),
+            )
+        };
+        Some(engine.set_rules(m.as_deref(), e.as_deref()))
+    }));
+    match result {
+        Ok(Some(desc)) => match env.new_string(&desc) {
             Ok(s) => s.into_raw(),
             Err(_) => std::ptr::null_mut(),
         },

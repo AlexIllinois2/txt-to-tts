@@ -12,12 +12,14 @@ pub mod jni;
 pub mod posseg;
 pub mod pypinyin;
 pub mod rules;
+pub mod rules_layer;
 
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock, RwLock};
 
 pub struct Engine {
     data: data::Data,
+    rules: RwLock<Arc<rules_layer::RulesState>>,
 }
 
 static ENGINE: OnceLock<Engine> = OnceLock::new();
@@ -27,11 +29,59 @@ impl Engine {
     pub fn new(data_dir: &Path) -> Engine {
         Engine {
             data: data::load(data_dir),
+            rules: RwLock::new(Arc::new(rules_layer::RulesState::empty())),
         }
     }
 
     pub fn annotate_line(&self, line: &str) -> String {
         engine::annotate_line(&self.data, line)
+    }
+
+    /// 装载增量规则（merged = merged_unified_rule 文本；extra = 外挂 LINES 文本，
+    /// 追加在后 → 最高权重）。任一 None = 清空对应层；两个都 None = 清空全部。
+    pub fn set_rules(&self, merged: Option<&str>, extra: Option<&str>) -> String {
+        let st = Arc::new(rules_layer::RulesState::load(merged, extra));
+        let desc = st.describe();
+        *self.rules.write().unwrap() = st;
+        desc
+    }
+
+    /// 规则概况（诊断页）。
+    pub fn describe_rules(&self) -> String {
+        self.rules.read().unwrap().describe()
+    }
+
+    /// 完整编排入口（frontend_adapter.annotate 的 Rust 对应）：
+    ///   - SSML（<speak>/<phoneme>）→ 原样放行
+    ///   - 已有 [[...]] 标记 → 原样保留，只注标记外的裸汉字段
+    ///   - 每段：核心注音 → 增量规则（规则未装载则跳过）
+    /// 输出与 Python adapter 语义逐字节一致（annotate_tts 兜底层同源）。
+    pub fn annotate_full(&self, text: &str) -> Option<String> {
+        if text.is_empty() {
+            return Some(text.to_string());
+        }
+        if rules_layer::is_ssml(text) {
+            return Some(text.to_string()); // SSML 原样放行，绝不二次加工
+        }
+        let tag_re = fancy_regex::Regex::new(rules_layer::TAG_OK).ok()?;
+        if !rules_layer::han_outside_tags(text) {
+            return Some(text.to_string()); // 已全注音 / 纯英文数字：直通
+        }
+        let st = self.rules.read().unwrap().clone();
+        let mut out: Vec<String> = vec![];
+        let mut pos = 0usize; // 字节偏移
+        for m in tag_re.find_iter(text).flatten() {
+            out.push(self._seg(&text[pos..m.start()], &st));
+            out.push(m.as_str().to_string()); // 已有标记原样保留
+            pos = m.end();
+        }
+        out.push(self._seg(&text[pos..], &st));
+        Some(out.join(""))
+    }
+
+    fn _seg(&self, seg: &str, st: &Arc<rules_layer::RulesState>) -> String {
+        let ann = self.annotate_line(seg);
+        rules_layer::apply(&self.data, seg, &ann, st)
     }
 }
 
