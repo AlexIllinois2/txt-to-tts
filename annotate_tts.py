@@ -950,6 +950,12 @@ def tone3_sandhi(py, chars=None):
             # "你死鬼爹娘"是骂人话，"你"读本调 nǐ，不与后面的"死"跨词连读变 ni2。
             # 全书其余"你"+三声字(你可/你也/你有...)的 ni2 是正确三声变调，保持不动。
             continue
+        if a == "mu3" and chars is not None and i < len(chars) and chars[i] == "母" \
+                and i > 0 and chars[i-1] == "父":
+            # "父母"是完整双音节词，"母"居词尾不该与后一词首字跨词连读变 mu2
+            # （父母子女/父母俩）。与"手指"同理：fu4 mu3 + 下一词首字三声时，
+            # 词尾"母"保持本调 mu3。"母子/母女"的 mu2 是词内变调，不受影响。
+            continue
         if a.endswith("3") and b.endswith("3"):
             out[i] = a[:-1] + "2"
     return out

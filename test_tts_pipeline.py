@@ -79,10 +79,26 @@ def test_erhua():
         assert len(m.group(1)) == len(m.group(2).split()), (m.group(1), m.group(2))
 
 
+def test_mu3_fumu():
+    import annotate_tts as A
+    import re
+    # "父母"词尾"母"不与后一词首字跨词连读（父母子女），保持 mu3
+    assert A.annotate_line("父母子女") == "[[父母|fu4 mu3]][[子女|zi2 nv3]]"
+    assert "[[父母|fu4 mu3]]" in A.annotate_line("父母子女都到场了。")
+    # 词内三声连读不受影响：母子/母女
+    assert A.annotate_line("母子") == "[[母子|mu2 zi3]]"
+    assert A.annotate_line("母女") == "[[母女|mu2 nv3]]"
+    # 所有块字数==音节数
+    out = A.annotate_line("父母子女都到场了。")
+    for m in re.finditer(r"\[\[([^\]|]+)\|([^\]]+)\]\]", out):
+        assert len(m.group(1)) == len(m.group(2).split()), (m.group(1), m.group(2))
+
+
 if __name__ == "__main__":
     test_charset()
     test_line_counter()
     test_annotator()
     test_prompt()
     test_erhua()
+    test_mu3_fumu()
     print("tts_pipeline tests OK")
