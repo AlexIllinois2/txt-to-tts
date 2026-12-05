@@ -2,8 +2,7 @@
 __pycache__/
 *.py[cod]
 
-# 小说文本与 TTS 产物（产物不是交付目标，能力才是）
-剑来.*
+/.tmp/
 *.audit.json
 *.tts
 
