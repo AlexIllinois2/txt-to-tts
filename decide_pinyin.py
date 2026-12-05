@@ -83,8 +83,9 @@ def decide_he(i, chars, cur):
     prev = chars[i-1] if i > 0 else ""
     nxt = chars[i+1] if i+1 < len(chars) else ""
     nxt2 = chars[i+2] if i+2 < len(chars) else ""
-    # 和面/和泥/和药(动词搅拌) - 后接单纯食材字；排除"和药方/和泥瓶巷"这类连词
-    if nxt in ("面", "泥", "药") and nxt2 not in ("瓶", "铺", "家", "人", "丸", "方", "材", "剂", "房"):
+    # 和面/和药(动词搅拌) - 后接单纯食材字；排除"和药方/和面部/和泥点子"这类连词。
+    # "泥"本书语境多为连词（雪和泥/蛋糕渍和泥点子），并入连词默认 he2。
+    if nxt in ("面", "药") and nxt2 not in ("瓶", "铺", "家", "人", "丸", "方", "材", "剂", "房", "部", "点"):
         return "huo2"
     if nxt2 == "稀" and nxt == "稀":    # 和稀泥
         return "huo4"
@@ -240,13 +241,14 @@ def decide_juan(i, chars, cur, extra=None):
 def decide_chu(i, chars, cur, extra=None):
     """处 chǔ(动词:处置/处于) vs chù(名词:地方/处所)。
     大词表把名词义"一处/无处/用处/肩头处"等误标 chu3；这里只作用于单字块：
-    动词义保留标志=前字 自/所/野(自处/所处/野处) 或 后字 世/之(处世事/处之)；
-    其余 chu3 视为名词"地方/部位"义 -> chu4。"""
+    动词义保留标志=前字 自/所/野/是/还/相(自处/所处/野处/还是处/相处) 或
+    后字 世/之/得/男/理/分/罚/境/刑/决/对/来(处世/处之/处得/处男/处理/处分/处罚/
+    处境/处刑/处决/处对象/处来)；其余 chu3 视为名词"地方/部位"义 -> chu4。"""
     if cur != "chu3":
         return None
     prev = chars[i-1] if i > 0 else ""
     nxt = chars[i+1] if i+1 < len(chars) else ""
-    if prev in "自所野" or nxt in "世之":
+    if prev in "自所野是还相" or nxt in "世之得男理分罚境刑决对来":
         return None
     return "chu4"
 
