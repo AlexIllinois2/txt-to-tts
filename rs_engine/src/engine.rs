@@ -156,6 +156,9 @@ pub fn annotate_run(data: &Data, run: &[char]) -> String {
             && sin(next_ch, "事正活点了起")
         {
             py[start] = "gan4".into();
+        } else if wch == '待' && cur == "dai4" && next_ch == '的' {
+            // 在这里待的时间久了：停留义读 dai1（只限"待+的"，不影响"等待/对待"等 dai4）
+            py[start] = "dai1".into();
         }
     }
 
