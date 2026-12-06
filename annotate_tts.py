@@ -291,6 +291,16 @@ ERR_FIX = {
     "手榴弹": "shou3 liu2 dan4",
     "目的": "mu4 di4",
     "的确": "di2 que4",
+    # 引擎发音问题批次：差(chà=不好，非出差chāi)、福分(fèn，大词表错标fēn)、
+    # 小姐(本调jiě，大词表部分词条错标轻声jie5；X小姐系列一并对齐本书规范)。
+    "资质差": "zi1 zhi4 cha4",
+    "福分": "fu2 fen4",
+    "小姐": "xiao3 jie3",
+    "三陪小姐": "san1 pei2 xiao3 jie3",
+    "世界小姐选美": "shi4 jie4 xiao3 jie3 xuan3 mei3",
+    "嘎嘎小姐": "ga1 ga1 xiao3 jie3",
+    "援交小姐": "yuan2 jiao1 xiao3 jie3",
+    "陪唱小姐": "pei2 chang4 xiao3 jie3",
 }
 
 # ---- 1. 单字覆盖（经查证确认 pypinyin 默认读音错误）----
@@ -1125,6 +1135,7 @@ NO_CHAIN_FINAL = {
     "脸": None,        # 满脸懵懂/一脸茫然
     "许": None,        # 不许反悔/谁许你
     "长": "增生成",    # 增长很快/成长路上（zhang3 词尾；chang2 不触发连读无需锁）
+    "眼": "利",        # 势利眼母子/势利眼母亲：词尾"眼"不与后词首字连读（前字白名单"利"防误伤眼影/眼底等）
 }
 
 def tone3_sandhi(py, chars=None):
